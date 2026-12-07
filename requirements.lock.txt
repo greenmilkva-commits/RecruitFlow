@@ -1,0 +1,26 @@
+# Exact installed dependency closure; generated for Python 3.14.
+aiosqlite==0.22.1
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+fastapi==0.165.2
+h11==0.16.0
+idna==3.21
+itsdangerous==2.2.0
+jinja2==3.1.6
+markupsafe==3.0.4
+opentelemetry-api==1.46.1
+pyaes==1.6.1
+pyasn1==0.6.5
+pydantic==2.14.4
+pydantic-core==2.50.5
+python-dotenv==1.2.4
+python-multipart==0.0.34
+rsa==4.9.1
+starlette==1.10.0
+telethon==1.46.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+uvicorn==0.55.0

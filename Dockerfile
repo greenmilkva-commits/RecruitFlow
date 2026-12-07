@@ -7,5 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && mkdir -p /app/data /app/logs \
     && chown -R userbot:userbot /app/data /app/logs
 COPY userbot ./userbot
+COPY recruitflow ./recruitflow
 USER userbot
-CMD ["python", "-m", "userbot"]
+EXPOSE 8000
+CMD ["python", "-m", "recruitflow", "--host", "0.0.0.0"]

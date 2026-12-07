@@ -1,0 +1,4 @@
+{% macro badge(status,statuses) %}<span class="badge status-{{ status }}"><i></i>{{ statuses[status] }}</span>{% endmacro %}
+{% macro person(candidate) %}<div class="person"><span class="avatar hue-{{ candidate.id % 4 }}">{{ candidate.name[:1] }}</span><div><a class="person-name" href="/candidates/{{ candidate.id }}">{{ candidate.name }}</a><small>{{ candidate.email or ('Telegram' if candidate.source=='telegram' else 'Контакт не указан') }}</small></div></div>{% endmacro %}
+{% macro token(csrf) %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro empty(title,text) %}<div class="empty"><span class="empty-mark">＋</span><h3>{{ title }}</h3><p>{{ text }}</p></div>{% endmacro %}

@@ -1,14 +1,19 @@
 services:
-  userbot:
+  recruitflow:
     build: .
     init: true
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATA_DIR: /app/data
       LOG_DIR: /app/logs
+      RECRUITFLOW_DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8000:8000"
     volumes:
-      - userbot-data:/app/data
-      - userbot-logs:/app/logs
+      - recruitflow-data:/app/data
+      - recruitflow-logs:/app/logs
     stop_grace_period: 30s
     restart: "no"
     security_opt:
@@ -17,5 +22,5 @@ services:
       - ALL
 
 volumes:
-  userbot-data:
-  userbot-logs:
+  recruitflow-data:
+  recruitflow-logs:

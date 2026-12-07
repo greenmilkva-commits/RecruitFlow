@@ -16,3 +16,17 @@ logs/
 *.log*
 .idea/
 .vscode/
+*.key
+access-password.txt
+dialog-state.json
+*.pem
+*.p12
+*.pfx
+*.bak
+*.backup
+*.tmp
+*.temp
+*.zip
+*.tar
+*.gz
+backups/

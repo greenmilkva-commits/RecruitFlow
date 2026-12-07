@@ -8,12 +8,29 @@ class CooldownError(Exception):
     pass
 
 
+def message_chunks(text, limit=3800):
+    """Telegram limits text in UTF-16 units, not Python Unicode code points."""
+    chunk=[]
+    size=0
+    for character in text:
+        units=2 if ord(character)>0xFFFF else 1
+        if size+units>limit:
+            yield "".join(chunk)
+            chunk=[]
+            size=0
+        chunk.append(character)
+        size+=units
+    if chunk:
+        yield "".join(chunk)
+
+
 class TelegramGateway:
-    def __init__(self, client, *, sleep=asyncio.sleep, clock=time.monotonic):
+    def __init__(self, client, *, sleep=asyncio.sleep, clock=time.monotonic, prefix="Userbot\n"):
         self.client = client
         self.sleep = sleep
         self.clock = clock
         self.blocked_until = 0.0
+        self.prefix = prefix
 
     async def call(self, operation):
         if self.clock() < self.blocked_until:
@@ -31,8 +48,9 @@ class TelegramGateway:
 
     async def send(self, chat, message, text):
         # Prefix prevents output (including user text) from becoming a command.
-        await self.call(lambda: self.client.send_message(
-            chat, "Userbot\n" + text, reply_to=message, parse_mode=None, link_preview=False))
+        for chunk in message_chunks(text):
+            await self.call(lambda chunk=chunk: self.client.send_message(
+                chat, self.prefix + chunk, reply_to=message, parse_mode=None, link_preview=False))
 
 
 def build_client(config):
