@@ -1,0 +1,4 @@
+Telethon==1.46.0
+python-dotenv==1.2.4
+aiosqlite==0.22.1
+tzdata==2026.6
