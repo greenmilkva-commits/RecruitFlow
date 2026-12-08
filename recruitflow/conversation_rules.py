@@ -65,3 +65,48 @@ def valid_salary(text):
     currency=r"(?:\s*(?:рублей|рубля|руб\.?|рубли|₽|долларов|usd|eur|евро|[$€]))?"
     pattern=rf"(?:от\s+|до\s+)?{amount}(?:\s*(?:[-–—]|до)\s*{amount})?{currency}(?:\s+(?:в месяц|в год|на руки|gross|net))?"
     return bool(re.fullmatch(pattern,text.casefold()) and any(c in "123456789" for c in text))
+
+
+def readiness_intent(text):
+    value = normalize(text)
+
+    if value in REFUSE:
+        return "refuse"
+
+    if "?" in text or re.match(
+        r"^(?:а )?(?:как|почему|зачем|когда|где|что)\b", value
+    ):
+        return "unknown"
+
+    if re.search(
+        r"\b(?:не готов[аы]?|не соглас(?:ен|на|ны)|"
+        r"не хочу|отказываюсь|не пишите|не сейчас|"
+        r"прекратите общение)\b", value
+    ):
+        return "refuse"
+
+    if value.startswith("нет "):
+        return "refuse"
+
+    if value in AGREE:
+        return "agree"
+
+    if re.search(
+        r"\b(?:возможно|наверное|может быть|подумаю|сомневаюсь)\b",
+        value
+    ):
+        return "unknown"
+
+    if re.match(
+        r"^(?:(?:да|ладно|хорошо|конечно|я|вполне|ок|окей)\s+)*"
+        r"(?:готов[аы]?|соглас(?:ен|на|ны))\b", value
+    ):
+        return "agree"
+
+    if value in {
+        "ага", "угу", "ок", "окей", "без проблем",
+        "да без проблем", "да я готов", "погнали"
+    }:
+        return "agree"
+
+    return "unknown"

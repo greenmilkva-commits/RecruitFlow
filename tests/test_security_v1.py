@@ -83,6 +83,7 @@ except ConfigError:
 
 
 def test_demo_and_empty_allowlist_cannot_enable_telegram(monkeypatch,tmp_path):
+    monkeypatch.setenv('RECRUITFLOW_CHAT_MODE','test')
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('RECRUITFLOW_TEST_CHATS','')
     with pytest.raises(ValueError):

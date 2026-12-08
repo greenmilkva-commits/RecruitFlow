@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from recruitflow.config import Settings
+from test_mia_dialogue import ANSWERS
 from recruitflow.web import create_app
 
 
@@ -69,12 +70,15 @@ def test_work_mode_requires_login_and_is_empty(tmp_path):
 
 def test_simulator_creates_real_demo_record(web):
     csrf=token(web)
-    for message in ['/anketa','Согласен','Тест Песочницы','1','Три года','190 000 ₽','Подтверждаю']:
+    for message in ['/anketa','Согласен',ANSWERS.replace('Анна Тестовая','Тест Песочницы'),'Подтверждаю']:
         response=web.post('/simulator',data={'csrf':csrf,'message':message})
         assert response.status_code==200
-    assert 'передана рекрутеру' in response.text
+    assert 'Контакты: @Dmitry_Nilsen' in response.text
     assert 'Тест Песочницы' in web.get('/candidates?q=Тест').text
     assert web.get('/api/stats').json()['total']==9
+    card=web.get('/candidates/9').text
+    assert 'Бангкок, Таиланд, UTC+7' in card and 'Высшее, информатика' in card
+    assert '1000 / 700 рублей' in card and 'https://example.test/bot' in card
 
 
 def test_demo_seed_not_repeated(tmp_path):
@@ -91,4 +95,4 @@ def test_simulator_new_cookie_does_not_replay_old_message_id(web):
     csrf=token(web)
     response=web.post('/simulator',data={'csrf':csrf,'message':'да'})
     assert response.status_code==200
-    assert web.app.state.simulator.drafts[900001].step=='name'
+    assert web.app.state.simulator.drafts[900001].step=='answers'

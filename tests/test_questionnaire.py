@@ -2,7 +2,8 @@ import pytest
 
 from test_crm import crm
 from recruitflow.questionnaire import Questionnaire
-from recruitflow.conversation_texts import CONSENT_VERSION
+from recruitflow.conversation_texts import CONSENT_VERSION, MESSAGE_1
+from test_mia_dialogue import ANSWERS
 
 
 async def send(q,mid,text,**kwargs):
@@ -12,10 +13,10 @@ async def send(q,mid,text,**kwargs):
 async def test_full_consent_confirmation_path(crm):
     q=Questionnaire(crm,{42})
     # v1.0: a greeting now starts consent; /anketa remains an explicit restart.
-    assert 'автоматизированный' in await send(q,1,'Здравствуйте')
-    assert 'автоматизированный' in await send(q,2,'/anketa')
+    assert await send(q,1,'Здравствуйте')==MESSAGE_1
+    assert await send(q,2,'/anketa')==MESSAGE_1
     assert (await crm.stats())['total']==0
-    for mid,text in enumerate(['Согласен','Анна Тестовая','1','5 лет Python','200 000 ₽'],3):
+    for mid,text in enumerate(['Согласен','да',ANSWERS],3):
         assert await send(q,mid,text)
         assert (await crm.stats())['total']==0
     assert 'передана рекрутеру' in await send(q,8,'Подтверждаю')
@@ -37,7 +38,7 @@ async def test_refusal_no_data_no_auto_replies(crm,stop):
 
 async def test_cancel_after_consent_discards_draft(crm):
     q=Questionnaire(crm,{42})
-    for mid,text in enumerate(['/anketa','Согласен','Анна','/stop'],1):
+    for mid,text in enumerate(['/anketa','Согласен','да',ANSWERS,'/stop'],1):
         await send(q,mid,text)
     assert not q.drafts and not await crm.candidates()
 
@@ -58,22 +59,19 @@ async def test_expiration_restart_and_duplicate_candidate(crm):
     clock[0]=1801
     assert 'согласия' in await send(q,2,'Согласен')
     assert not await crm.candidates()
-    for mid,text in enumerate(['/anketa','Согласен','Анна','1','Опыт','200 000','Подтверждаю'],3):
+    for mid,text in enumerate(['/anketa','Согласен','да',ANSWERS,'Подтверждаю'],3):
         await send(q,mid,text)
     q=Questionnaire(crm,{42})
     assert 'уже есть' in await send(q,20,'/anketa')
-    for mid,text in enumerate(['Согласен','Анна','1','Опыт','200 000','Подтверждаю'],21):
+    for mid,text in enumerate(['Согласен','да',ANSWERS,'Подтверждаю'],21):
         assert await send(q,mid,text) is None
     assert len(await crm.candidates())==1
 
 
-async def test_unknown_vacancy_and_closed_during_draft(crm):
+async def test_closed_vacancy_during_draft(crm):
     q=Questionnaire(crm,{42})
-    for mid,text in enumerate(['/anketa','Согласен','Анна'],1):
-        await send(q,mid,text)
-    assert 'номер' in await send(q,4,'999')
-    for mid,text in enumerate(['1','Опыт','200 000'],5):
+    for mid,text in enumerate(['/anketa','Согласен','да',ANSWERS],1):
         await send(q,mid,text)
     await crm.vacancy_status(1,'closed')
-    assert 'открытых вакансий нет' in await send(q,8,'Подтверждаю')
+    assert 'Не могу подтвердить' in await send(q,8,'Подтверждаю')
     assert not await crm.candidates()

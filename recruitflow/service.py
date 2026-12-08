@@ -58,11 +58,14 @@ class CRM:
                     raise ValidationError("Вакансия не найдена.")
 
     async def add_candidate(self, *, name, vacancy_id, experience="", salary="", email="",
-                            telegram_id=None, consent=False, source="manual", consent_at=None, consent_version=CONSENT_VERSION):
+                            telegram_id=None, consent=False, source="manual", consent_at=None, consent_version=CONSENT_VERSION,
+                            answers=None, demo_token=None):
         if not consent:
             raise ValidationError("Для сохранения требуется согласие кандидата.")
         if source not in {"manual","telegram","demo"}:
             raise ValidationError("Некорректный источник.")
+        if demo_token is not None and (source!="demo" or not re.fullmatch(r'[a-f0-9]{64}',demo_token)):
+            raise ValidationError("Некорректный демонстрационный идентификатор.")
         name = clean(name,"Имя",120)
         experience = clean(experience,"Опыт",2000,False)
         salary = clean(salary,"Зарплатные ожидания",120,False)
@@ -70,6 +73,11 @@ class CRM:
         if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):
             raise ValidationError("Введите корректный email.")
         now = utc_now()
+        extra=None
+        if answers is not None:
+            extra=tuple(clean(answers.get(key),key,maximum,required) for key,maximum,required in (
+                ('location',300,True),('education',500,True),('age',40,False),('hobby',500,False),
+                ('desired_rate',60,True),('minimum_rate',60,True),('portfolio',1000,True)))
         try:
             async with self.db.transaction() as conn:
                 vacancy = await rows(conn,"SELECT id FROM vacancies WHERE id=? AND status='open'",(vacancy_id,))
@@ -77,7 +85,12 @@ class CRM:
                     raise ValidationError("Выберите открытую вакансию.")
                 async with conn.execute("INSERT INTO candidates(name,email,telegram_id,vacancy_id,experience,salary,source,consent_at,consent_version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                     (name,email,telegram_id,vacancy_id,experience,salary,source,consent_at or now,consent_version,now,now)) as cur:
-                    return cur.lastrowid
+                    candidate_id=cur.lastrowid
+                if extra is not None:
+                    await conn.execute("INSERT INTO candidate_answers VALUES(?,?,?,?,?,?,?,?)",(candidate_id,*extra))
+                if demo_token is not None:
+                    await conn.execute("INSERT INTO demo_submissions VALUES(?,?)",(demo_token,candidate_id))
+                return candidate_id
         except sqlite3.IntegrityError:
             raise ValidationError("Кандидат с этим email или Telegram ID уже существует.") from None
 
@@ -85,6 +98,11 @@ class CRM:
         async with self.db.transaction() as conn:
             found=await rows(conn,"SELECT id FROM candidates WHERE telegram_id=?",(telegram_id,))
             return found[0]["id"] if found else None
+
+    async def demo_candidate_id(self, token):
+        async with self.db.transaction() as conn:
+            found=await rows(conn,"SELECT candidate_id FROM demo_submissions WHERE token=?",(token,))
+            return found[0]["candidate_id"] if found else None
 
     async def candidates(self, query="", status="", vacancy=""):
         if status and status not in STATUSES:
@@ -110,6 +128,8 @@ class CRM:
             if not found:
                 raise ValidationError("Кандидат не найден.")
             item = found[0]
+            extra=await rows(conn,"SELECT * FROM candidate_answers WHERE candidate_id=?",(candidate_id,))
+            item['answers']=extra[0] if extra else None
             item["comments"] = await rows(conn,"SELECT * FROM comments WHERE candidate_id=? ORDER BY id DESC",(candidate_id,))
             item["history"] = await rows(conn,"SELECT * FROM status_history WHERE candidate_id=? ORDER BY id DESC",(candidate_id,))
             item["interviews"] = await rows(conn,"SELECT * FROM interviews WHERE candidate_id=? ORDER BY starts_at DESC",(candidate_id,))

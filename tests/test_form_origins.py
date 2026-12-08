@@ -28,7 +28,8 @@ def test_all_crm_forms_with_browser_origin(tmp_path,origin):
                 'Origin':origin,'Referer':origin+'/simulator','Sec-Fetch-Site':'same-origin'})
             assert response.status_code==200, (path,response.text)
             return response
-        assert 'автоматизированный' in submit('/simulator',message='/anketa').text
+        assert 'Готовы?' in submit('/simulator',message='/anketa').text
+        assert '1️⃣ Как вас зовут?' in submit('/simulator',message='да').text
         submit('/simulator',message='/stop')
         submit('/vacancies',title='Origin Test',department='QA')
         response=submit('/candidates',name='Тест Форм',vacancy_id='1',email='origin@example.test',consent='yes')

@@ -20,7 +20,9 @@ def event(text='Привет',mid=1,**changes):
     now=datetime.now(timezone.utc)
     values=dict(out=False,is_private=True,chat_id=42,sender_id=42,id=mid,raw_text=text,
         message=SimpleNamespace(fwd_from=None,action=None,media=None,date=now),
-        input_chat=types.InputPeerUser(42,123),input_sender=types.InputPeerUser(42,123))
+        input_chat=types.InputPeerUser(42,123),input_sender=types.InputPeerUser(42,123),
+        sender=types.User(id=42,bot=False), get_input_chat=AsyncMock(return_value=None),
+        get_input_sender=AsyncMock(return_value=None))
     values.update(changes)
     return SimpleNamespace(**values)
 
@@ -33,7 +35,7 @@ def event(text='Привет',mid=1,**changes):
 async def test_adapter_filters_disallowed_events(crm,changes):
     gateway=SimpleNamespace(send=AsyncMock())
     q=Questionnaire(crm,{42})
-    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1))
+    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1),sleep=AsyncMock())
     await handler.handle(event(**changes))
     gateway.send.assert_not_called()
     assert not q.state.records
@@ -54,7 +56,7 @@ async def test_real_telethon_event_uses_input_peer_without_dialog_scan(crm):
         assert text.startswith(('Здравствуйте','Добрый день')) and 'Userbot' not in text
     client.send_message=AsyncMock(side_effect=sending)
     client.iter_dialogs=Mock(side_effect=AssertionError('must not scan dialogs'))
-    handler=TelegramDialogue(Questionnaire(crm,{42}),TelegramGateway(client,prefix=''),now-timedelta(seconds=1))
+    handler=TelegramDialogue(Questionnaire(crm,{42}),TelegramGateway(client,prefix=''),now-timedelta(seconds=1),sleep=AsyncMock())
     await handler.handle(update)
     client.send_message.assert_awaited_once()
     client.iter_dialogs.assert_not_called()
@@ -66,11 +68,11 @@ async def test_delivery_failure_no_replay_or_log_payload(crm,failure,caplog,monk
     monkeypatch.setattr(logging.getLogger('userbot'),'propagate',True)
     client=SimpleNamespace(send_message=AsyncMock(side_effect=failure))
     q=Questionnaire(crm,{42})
-    handler=TelegramDialogue(q,TelegramGateway(client),datetime.now(timezone.utc)-timedelta(seconds=1))
+    handler=TelegramDialogue(q,TelegramGateway(client),datetime.now(timezone.utc)-timedelta(seconds=1),sleep=AsyncMock())
     await asyncio.gather(*(handler.handle(event()) for _ in range(5)))
     assert client.send_message.await_count==1
     assert 'synthetic personal text' not in caplog.text
-    assert q.drafts[42].step=='consent'
+    assert q.drafts[42].step=='ready'
     assert handler.pending==0
     client.send_message.side_effect=None
     # A new user message can request the current question. Clear only fake cooldown.
@@ -82,7 +84,7 @@ async def test_delivery_failure_no_replay_or_log_payload(crm,failure,caplog,monk
 async def test_missing_peer_fails_closed_without_numeric_resolution(crm):
     q=Questionnaire(crm,{42})
     gateway=SimpleNamespace(send=AsyncMock())
-    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1))
+    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1),sleep=AsyncMock())
     await handler.handle(event(input_chat=None,input_sender=None))
     gateway.send.assert_not_called()
     assert not q.state.records
@@ -91,9 +93,9 @@ async def test_missing_peer_fails_closed_without_numeric_resolution(crm):
 async def test_adapter_serializes_different_messages(crm):
     gateway=SimpleNamespace(send=AsyncMock())
     q=Questionnaire(crm,{42})
-    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1))
+    handler=TelegramDialogue(q,gateway,datetime.now(timezone.utc)-timedelta(seconds=1),sleep=AsyncMock())
     await asyncio.gather(handler.handle(event('Привет',1)),handler.handle(event('да',2)),handler.handle(event('Анна',3)))
-    assert q.drafts[42].step=='vacancy' and gateway.send.await_count==3
+    assert q.drafts[42].step=='consent' and gateway.send.await_count==3
 
 
 async def test_telegram_lifecycle_registration_and_cancellation(crm,tmp_path,monkeypatch):

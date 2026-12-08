@@ -2,6 +2,12 @@ from datetime import datetime, timedelta, timezone
 
 from recruitflow.service import CRM, rows
 
+# Public Telegram demo never persists the participant's supplied answers.
+FICTIONAL_ANSWERS = dict(name="Демо-кандидат",location="Демо-город, UTC+0",
+    education="Вымышленное образование, информатика",age="",hobby="Демонстрационное хобби",
+    experience="Вымышленный опыт: учебный Telegram-бот",salary="1000 / 700 условных единиц",
+    desired_rate="1000",minimum_rate="700",portfolio="https://example.test/demo-portfolio")
+
 
 async def seed(crm: CRM):
     async with crm.db.transaction() as conn:

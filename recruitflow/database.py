@@ -39,6 +39,20 @@ class CRMDatabase(Database):
                 updated_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS candidates_vacancy ON candidates(vacancy_id,status);
+            CREATE TABLE IF NOT EXISTS demo_submissions (
+                token TEXT PRIMARY KEY,
+                candidate_id INTEGER NOT NULL UNIQUE REFERENCES candidates(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS candidate_answers (
+                candidate_id INTEGER PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+                location TEXT NOT NULL,
+                education TEXT NOT NULL,
+                age TEXT NOT NULL DEFAULT '',
+                hobby TEXT NOT NULL DEFAULT '',
+                desired_rate TEXT NOT NULL,
+                minimum_rate TEXT NOT NULL,
+                portfolio TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS comments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,

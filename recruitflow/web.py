@@ -30,7 +30,7 @@ def create_app(settings=None):
     settings=settings or Settings.load()
     settings.prepare()
     secret=settings.secret("web.key")
-    password=settings.secret("access-password.txt")
+    password=settings.access_password()
     attempts=deque()
     templates=Jinja2Templates(directory=str(ROOT/"templates"))
     def localdate(value, pattern="%d.%m.%Y, %H:%M"):
@@ -45,14 +45,15 @@ def create_app(settings=None):
             crm=CRM(db)
             app.state.crm=crm
             app.state.telegram_status="Отключён"
-            app.state.simulator=Questionnaire(crm,{900001})
+            app.state.simulator=Questionnaire(crm,{900001},vacancy_id=1 if settings.demo else settings.vacancy_id,
+                manager_contact=settings.manager_contact,referral_confirmed=settings.referral_confirmed,demo=settings.demo)
             app.state.sim_counter=0
             task=None
             try:
-                if settings.demo:
+                if settings.demo or settings.telegram_demo:
                     await seed(crm)
                 if settings.telegram:
-                    app.state.telegram_status="Запущен · только тестовые чаты"
+                    app.state.telegram_status="Запущен · " + ("демо · публичный доступ" if settings.telegram_demo else "публичный режим" if settings.chat_mode=="public" else "только тестовые чаты")
                     async def telegram_worker():
                         try:
                             await run_telegram(settings,crm)
@@ -76,7 +77,7 @@ def create_app(settings=None):
 
     def render(request, template, **values):
         return templates.TemplateResponse(request=request,name=template,context={
-            "demo":settings.demo,"zone":settings.timezone,"statuses":STATUSES,"transitions":TRANSITIONS,
+            "demo":settings.demo,"telegram_demo":settings.telegram_demo,"zone":settings.timezone,"statuses":STATUSES,"transitions":TRANSITIONS,
             "csrf":request.session["csrf"],"path":request.url.path,
             "telegram_status":getattr(app.state,"telegram_status","Отключён"),**values})
 
@@ -267,7 +268,7 @@ def create_app(settings=None):
 
     @app.get("/settings",response_class=HTMLResponse)
     async def preferences(request:Request):
-        return render(request,"settings.html",title="Настройки",allowed_count=len(settings.allowed_chats))
+        return render(request,"settings.html",title="Настройки",allowed_count=len(settings.allowed_chats),chat_mode=settings.chat_mode)
 
     @app.get("/simulator",response_class=HTMLResponse)
     async def simulator(request:Request):
